@@ -223,6 +223,8 @@ function taskControls() {
   const due = element("input", "");
   due.type = "datetime-local";
   due.step = "1";
+  due.min = "1970-01-01T00:00:00";
+  due.max = "9999-12-31T23:59:59";
   due.disabled = taskBusy;
   due.value = draftDue;
   due.addEventListener("input", () => { draftDue = due.value; draftId = ""; });
@@ -412,7 +414,14 @@ function calendarForm(target) {
     field.type = type;
     field.required = required;
     field.disabled = calendarBusy;
-    if (type === "datetime-local") field.step = "1";
+    if (type === "datetime-local") {
+      field.step = "1";
+      field.min = "1970-01-01T00:00:00";
+      field.max = "9999-12-31T23:59:59";
+    } else if (type === "date") {
+      field.min = "1970-01-01";
+      field.max = "9999-12-31";
+    }
     if (type === "checkbox") field.checked = draft[key];
     else field.value = draft[key];
     field.addEventListener("input", () => {
