@@ -117,6 +117,8 @@ def courses_between(calendar, first_day, days, *, event_details=None):
             continue
         if str(event.get("STATUS", "")).upper() == "CANCELLED":
             continue
+        if "DTSTART" not in event:
+            continue
         uid = str(event.get("UID", ""))
         original_start = event.decoded("DTSTART")
         event_start = event_datetime(original_start, BEIJING)
@@ -143,7 +145,7 @@ def courses_between(calendar, first_day, days, *, event_details=None):
         if str(master.get("STATUS", "")).upper() == "CANCELLED":
             continue
         original_start = event.decoded("DTSTART") if "DTSTART" in event else event.decoded("RECURRENCE-ID")
-        tz = event_datetime(master.decoded("DTSTART"), BEIJING).tzinfo if master else BEIJING
+        tz = event_datetime(master.decoded("DTSTART"), BEIJING).tzinfo if master and "DTSTART" in master else BEIJING
         add_occurrence(event_datetime(original_start, tz), original_start, event, master,
                        event.decoded("RECURRENCE-ID"))
     return schedule

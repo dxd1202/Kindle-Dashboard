@@ -1,4 +1,7 @@
+import json
 import os
+import subprocess
+from struct import unpack
 import unittest
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -6,16 +9,18 @@ from tempfile import TemporaryDirectory
 from threading import Barrier
 from unittest.mock import patch
 
+from icalendar import Calendar
 from requests import Timeout
 
 from kindle_dashboard.application import WeatherSnapshot, build_dashboard, collect_weather
 from kindle_dashboard.calendar_editor import CalendarEditor
-from kindle_dashboard.config import BEIJING
+from kindle_dashboard.config import BEIJING, ROOT, WEATHER_LOCATION, WeatherLocation, weather_location
 from kindle_dashboard.demo import DEMO_NOW, DEMO_SETTINGS, demo_data
 from kindle_dashboard.layout import compose
 from kindle_dashboard.layout.header import add_header
 from kindle_dashboard.layout.widgets import DARK, Widgets
-from kindle_dashboard.sources.timetable import get_two_day_schedule
+from kindle_dashboard.render import build_renderer
+from kindle_dashboard.sources.timetable import courses_between, get_two_day_schedule
 from kindle_dashboard.sources.weather import get_current_weather
 from kindle_dashboard.task_editor import TaskList
 from kindle_dashboard.tasks import dashboard_tasks, task_file
@@ -397,6 +402,88 @@ END:VCALENDAR
                 widgets = build_dashboard(demo=False, offline=True, hide_personal=False)["widgets"]
             self.assertEqual([widget["content"] for widget in widgets if widget.get("type") == "todo"],
                              ["指定清单"])
+
+    def test_override_with_master_lacking_dtstart_does_not_fail(self):
+        calendar = Calendar.from_ical(
+            b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\n"
+            b"BEGIN:VEVENT\r\nUID:no-dtstart@test\r\nSUMMARY:Master\r\nEND:VEVENT\r\n"
+            b"BEGIN:VEVENT\r\nUID:no-dtstart@test\r\nRECURRENCE-ID:20261116T090000\r\n"
+            b"DTSTART;TZID=Asia/Shanghai:20261116T100000\r\nSUMMARY:Override\r\nEND:VEVENT\r\n"
+            b"END:VCALENDAR\r\n"
+        )
+        schedule = courses_between(calendar, DEMO_NOW.date(), 2)
+        self.assertEqual(schedule[DEMO_NOW.date()], [{"time": "10:00", "name": "Override", "place": ""}])
+
+    def test_todos_overflow_shows_remaining_count(self):
+        forecast, aqi, schedule = demo_data(DEMO_NOW)
+        weather = WeatherSnapshot(forecast, aqi, DEMO_NOW, [])
+        todos = [f"待办 {i}" for i in range(1, 6)]
+        widgets = compose(DEMO_NOW, None, weather, schedule, "", [], todos)["widgets"]
+        self.assertEqual([w["content"] for w in widgets if w.get("type") == "todo"], ["待办 1", "待办 2", "待办 3"])
+        self.assertIn("另有 2 项", {w.get("content") for w in widgets})
+
+    @patch.dict(os.environ, {"WEATHER_CITY": "", "WEATHER_DISTRICT": "",
+                             "WEATHER_LATITUDE": "", "WEATHER_LONGITUDE": ""})
+    def test_weather_location_configuration_and_validation(self):
+        self.assertEqual(weather_location({}), WEATHER_LOCATION)
+        custom = weather_location({"weather_location": {
+            "city": "上海", "district": "徐汇", "latitude": 31.19, "longitude": 121.44,
+        }})
+        self.assertEqual(custom, WeatherLocation("上海", "徐汇", 31.19, 121.44))
+        with patch.dict(os.environ, {"WEATHER_CITY": "杭州", "WEATHER_DISTRICT": "",
+                                     "WEATHER_LATITUDE": "30.27", "WEATHER_LONGITUDE": "120.15"}):
+            env_loc = weather_location({"weather_location": {
+                "city": "上海", "district": "徐汇", "latitude": 31.19, "longitude": 121.44,
+            }})
+        self.assertEqual(env_loc, WeatherLocation("杭州", "", 30.27, 120.15))
+        with patch.dict(os.environ, {"WEATHER_CITY": "杭州"}):
+            with self.assertRaises(ValueError):
+                weather_location({})
+        with self.assertRaises(ValueError):
+            weather_location({"weather_location": {"city": "北京", "latitude": 91, "longitude": 116}})
+
+        with patch("kindle_dashboard.sources.weather.requests.get") as get:
+            get.return_value.json.return_value = {"daily": {
+                "time": [], "weather_code": [], "temperature_2m_min": [], "temperature_2m_max": [],
+            }}
+            with patch.dict(os.environ, {"WEATHER_KEY": "", "WEATHER_HOST": ""}):
+                weather = collect_weather(location=env_loc)
+        self.assertEqual(get.call_args.kwargs["params"]["latitude"], 30.27)
+        self.assertEqual(get.call_args.kwargs["params"]["longitude"], 120.15)
+        labels = {item.get("content") for item in compose(DEMO_NOW, None, weather, {}, "", [], [])["widgets"]}
+        self.assertIn("杭州", labels)
+
+    def test_editor_date_inputs_bound_four_digit_years(self):
+        task_html = (ROOT / "kindle_dashboard" / "task_editor.html").read_text(encoding="utf-8")
+        calendar_html = (ROOT / "kindle_dashboard" / "calendar_editor.html").read_text(encoding="utf-8")
+        mobile_js = (ROOT / "kindle_dashboard" / "mobile_web" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('min="1970-01-01T00:00:00" max="9999-12-31T23:59:59"', task_html)
+        self.assertIn('min="1970-01-01" max="9999-12-31"', calendar_html)
+        self.assertIn('end.max = allDay ? "9999-12-31" : "9999-12-31T23:59:59"', calendar_html)
+        self.assertIn('due.max = "9999-12-31T23:59:59"', mobile_js)
+        self.assertIn('field.max = "9999-12-31"', mobile_js)
+
+    def test_cpp_renderer_handles_todo_wrapping_edge_cases(self):
+        renderer = build_renderer()
+        payload = {"widgets": [
+            {"type": "todo", "x": 100, "y": 100, "size": 40, "max_width": 40,
+             "content": "超窄宽度测试文本ABCDEFGHIJK"},
+            {"type": "todo", "x": 100, "y": 240, "size": 40, "max_width": 0,
+             "content": "零max_width兜底测试"},
+            {"type": "todo", "x": 100, "y": 360, "size": 40, "max_width": 350,
+             "content": "Long English words supercalifragilisticexpialidocious wrapped cleanly"},
+            {"x": 100, "y": 500, "size": 34, "max_width": 300, "center_y": True,
+             "content": "7天内有 5 个DDL", "emphasis": [10, 11]},
+        ]}
+        with TemporaryDirectory() as directory:
+            config_path = Path(directory) / "layout.json"
+            output_path = Path(directory) / "out.png"
+            config_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            subprocess.run([renderer, config_path, output_path], cwd=ROOT, check=True)
+            png = output_path.read_bytes()
+        self.assertEqual(png[:16], b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+        self.assertEqual(unpack(">IIBB", png[16:26]), (1077, 1448, 8, 0))
+        self.assertTrue(png.endswith(b"\x00\x00\x00\x00IEND\xaeB\x60\x82"))
 
 
 if __name__ == "__main__":

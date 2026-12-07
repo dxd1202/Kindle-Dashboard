@@ -99,7 +99,7 @@ void draw_widgets(const json& config, std::vector<unsigned char>& bitmap,
             const int indent = std::max(37, size + 7);
             const int line_height = std::max(37, size + 4);
             constexpr int item_gap = 12;
-            const int text_width = max_width - indent;
+            const int text_width = max_width > 0 ? std::max(1, max_width - indent) : std::max(1, width - x - indent);
             const int y = std::max(next_todo_y, item.at("y").get<int>());
             const int gray = std::clamp(item.value("gray", 0), 0, 255);
             const auto lines = wrap_todo(activeFonts, content, size, text_width);

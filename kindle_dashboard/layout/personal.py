@@ -97,3 +97,6 @@ def add_personal(widgets, now, schedule, schedule_status, deadlines, todos):
         text(right_start, body_top + 4, task, body_size, max_width=RIGHT - right_start)
         if len(widgets.items) > before:
             widgets.items[-1]["type"] = "todo"
+    if len(todos) > 3:
+        text(right_start, bottom - 12, f"另有 {len(todos) - 3} 项", 26,
+             gray=MUTED, center_y=True)

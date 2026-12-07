@@ -25,14 +25,15 @@ def get_icon_char(icon_id):
     return chr(int(ICON_MAP.get(str(icon_id), ICON_MAP.get("999", 61766))))
 
 
-def request_qweather(endpoint, *, service="weather", **params):
+def request_qweather(endpoint, *, service="weather", location=None, **params):
     host = os.environ["WEATHER_HOST"].strip()
     url = urlsplit(host if "://" in host else f"https://{host}")
     if url.scheme != "https" or not url.hostname or url.username is not None:
         raise ValueError("WEATHER_HOST 应为和风天气的 HTTPS API Host")
     if service in ("weather", "weatheralert"):
         params["localTime"] = "true"
-    coordinates = f"{WEATHER_LOCATION.latitude}/{WEATHER_LOCATION.longitude}"
+    target = WEATHER_LOCATION if location is None else location
+    coordinates = f"{target.latitude}/{target.longitude}"
     response = requests.get(
         f"https://{url.netloc}/{service}/v1/{endpoint}/{coordinates}",
         params={"lang": "zh", **params},
@@ -51,9 +52,10 @@ def local_time(value):
     return stamp.replace(tzinfo=BEIJING) if stamp.tzinfo is None else stamp.astimezone(BEIJING)
 
 
-def get_current_weather():
+def get_current_weather(*, location=None):
     try:
-        data = request_qweather("current")
+        loc_kwargs = {} if location is None else {"location": location}
+        data = request_qweather("current", **loc_kwargs)
         observed = local_time(data["validTime"])
         age = datetime.now(BEIJING) - observed
         if not timedelta(0) <= age <= timedelta(hours=1):
@@ -74,10 +76,11 @@ def get_current_weather():
         return None
 
 
-def get_daily_forecast():
+def get_daily_forecast(*, location=None):
     try:
         forecast = {}
-        for entry in request_qweather("daily", days=7)["days"]:
+        loc_kwargs = {} if location is None else {"location": location}
+        for entry in request_qweather("daily", days=7, **loc_kwargs)["days"]:
             day = local_time(entry["forecastStartTime"]).date().isoformat()
             daytime = entry["daytime"]
             condition = daytime["condition"]
@@ -104,19 +107,21 @@ def china_aqi(indexes):
     return None
 
 
-def get_current_aqi():
+def get_current_aqi(*, location=None):
     try:
-        data = request_qweather("current", service="airquality")
+        loc_kwargs = {} if location is None else {"location": location}
+        data = request_qweather("current", service="airquality", **loc_kwargs)
         return china_aqi(data.get("indexes", ()))
     except (requests.RequestException, ValueError, TypeError, AttributeError) as error:
         print(f"[天气] 实时 AQI 获取失败: {type(error).__name__}")
         return None
 
 
-def get_daily_aqi():
+def get_daily_aqi(*, location=None):
     try:
         result = {}
-        for entry in request_qweather("daily", service="airquality")["days"]:
+        loc_kwargs = {} if location is None else {"location": location}
+        for entry in request_qweather("daily", service="airquality", **loc_kwargs)["days"]:
             day = local_time(entry["forecastStartTime"]).date().isoformat()
             display = china_aqi(entry.get("indexes", ()))
             if display is not None:
@@ -127,10 +132,11 @@ def get_daily_aqi():
         return {}
 
 
-def get_weather_alerts(now):
+def get_weather_alerts(now, *, location=None):
     """Return active alert labels and the associated provider credits."""
     try:
-        data = request_qweather("current", service="weatheralert")
+        loc_kwargs = {} if location is None else {"location": location}
+        data = request_qweather("current", service="weatheralert", **loc_kwargs)
         if data.get("metadata", {}).get("zeroResult") is True:
             return [], ()
 
@@ -178,8 +184,9 @@ def get_weather_alerts(now):
         return None, ()
 
 
-def get_open_meteo_forecast():
+def get_open_meteo_forecast(*, location=None):
     """Fetch the configured location's forecast without an API key."""
+    target = WEATHER_LOCATION if location is None else location
     conditions = {
         0: ("100", "晴"), 1: ("101", "少云"), 2: ("101", "多云"), 3: ("104", "阴"),
         45: ("501", "雾"), 48: ("501", "冻雾"),
@@ -196,8 +203,8 @@ def get_open_meteo_forecast():
         response = requests.get(
             "https://api.open-meteo.com/v1/forecast",
             params={
-                "latitude": WEATHER_LOCATION.latitude,
-                "longitude": WEATHER_LOCATION.longitude,
+                "latitude": target.latitude,
+                "longitude": target.longitude,
                 "daily": "weather_code,temperature_2m_max,temperature_2m_min",
                 "timezone": "Asia/Shanghai", "forecast_days": 7,
             },

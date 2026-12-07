@@ -18,7 +18,7 @@
     <h2 id="form-heading">新增任务</h2>
     <div class="fields">
       <label>任务名称<input id="title" required placeholder="例如：提交实验报告"></label>
-      <label>截止时间（可选，北京时间）<input type="datetime-local" id="due" step="1"></label>
+      <label>截止时间（可选，北京时间）<input type="datetime-local" id="due" step="1" min="1970-01-01T00:00:00" max="9999-12-31T23:59:59"></label>
       <div class="actions">
         <button class="primary" id="submit" disabled>添加</button>
         <button type="button" id="cancel" hidden>取消</button>

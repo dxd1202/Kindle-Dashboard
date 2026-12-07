@@ -8,7 +8,7 @@ import re
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 
-from .config import ASSETS, ROOT, WEATHER_LOCATION, WEEKDAYS, load_settings
+from .config import ASSETS, ROOT, WEEKDAYS, format_location, load_settings
 from .layout.header import semester_progress
 from .tasks import deadline_label, task_file
 
@@ -92,7 +92,7 @@ def mobile_payload(snapshot, *, mode, show_locations=False):
         "deadlines": deadlines,
         "todos": snapshot.todos if personal else [],
         "weather": {
-            "location": f"{WEATHER_LOCATION.city} · {WEATHER_LOCATION.district}",
+            "location": format_location(weather.location),
             "current": current,
             "aqi": weather.current_aqi,
             "alerts": alerts,

@@ -1,7 +1,7 @@
 from datetime import timedelta
 from math import isfinite
 
-from ..config import WEATHER_LOCATION, WEEKDAYS
+from ..config import WEEKDAYS, format_location
 from .widgets import BLACK, DARK, FOOTER_RULE_Y, LEFT, MUTED, PALE, RIGHT, WEATHER_WIDTH
 
 DETAIL_SIZE = 35
@@ -68,7 +68,7 @@ def add_weather(widgets, today, weather, hide_personal):
     weather_left = (LEFT + RIGHT - WEATHER_WIDTH) // 2 if hide_personal else LEFT
     weather_right = weather_left + WEATHER_WIDTH
     text(weather_left, 174, "未来七天", 70, bold=True, center_y=True)
-    location = f"{WEATHER_LOCATION.city} · {WEATHER_LOCATION.district}"
+    location = format_location(weather.location)
     if weather.source:
         location += f" / {weather.source}"
     text(weather_right, 140, location, DETAIL_SIZE, gray=MUTED, align="right",

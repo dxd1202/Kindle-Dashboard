@@ -79,7 +79,7 @@ fi
 .venv/bin/python main.py
 ```
 
-默认输出 `build/output.png`，天气地点是北京海淀。换城市时，编辑 [config.py](kindle_dashboard/config.py) 中的 `WEATHER_LOCATION`，填入城市名、区名、纬度和经度。
+默认输出 `build/output.png`，天气地点默认是北京海淀。换城市时，可以在 `dashboard.local.json` 中添加 `weather_location`（含 `city`、可选 `district`、`latitude`、`longitude`），或设置 `WEATHER_CITY`、`WEATHER_DISTRICT`、`WEATHER_LATITUDE`、`WEATHER_LONGITUDE` 环境变量（也可直接编辑 [config.py](kindle_dashboard/config.py) 中的默认值）。
 
 默认使用 Open-Meteo 预报。需要和风天气的实况、空气质量和预警时，将 [.env.example](.env.example) 复制为 `.env`，取消 `WEATHER_HOST`、`WEATHER_KEY` 两行的注释并填写值，再运行同一条命令。`WEATHER_HOST` 填和风天气控制台给出的专属 API Host。`.env` 由 Git 忽略。
 
@@ -89,6 +89,7 @@ fi
 | 设置 | 用法 |
 | --- | --- |
 | `WEATHER_HOST`、`WEATHER_KEY` | 两项均填写时启用和风天气。和风预报不可用时尝试 Open-Meteo。 |
+| `WEATHER_CITY`、`WEATHER_DISTRICT`、`WEATHER_LATITUDE`、`WEATHER_LONGITUDE` | 覆盖天气地点（优先于 `dashboard.local.json` 的 `weather_location` 与默认值）。 |
 | `ICS_DATA`、`ICS_FILE` | 依次优先使用内联 ICS、指定文件、`dashboard.local.json` 的 `calendar`、默认的 `timetable.local.ics`。使用 `ICS_DATA` 时，编辑器的日程页只读。 |
 | `TASKS_FILE` | 优先于 `dashboard.local.json` 的 `tasks_file`，默认读取 `tasks.local.json`。 |
 | `SEMESTER_START`、`SEMESTER_WEEKS` | `dashboard.local.json` 未配置 `semester` 时生效，默认总周数为 18。 |

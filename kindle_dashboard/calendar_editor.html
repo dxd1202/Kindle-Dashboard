@@ -19,9 +19,9 @@
     <div class="fields calendar-fields">
       <label class="wide">日程名称<input name="title" required placeholder="例如：排球训练"></label>
       <label>地点（可选）<input name="place"></label>
-      <label>日期<input name="date" type="date" required></label>
+      <label>日期<input name="date" type="date" min="1970-01-01" max="9999-12-31" required></label>
       <label id="start-time">开始时间（北京时间）<input name="start" type="time" step="1" required></label>
-      <label><span id="end-label">结束日期和时间（可选）</span><input name="end" type="datetime-local" step="1"></label>
+      <label><span id="end-label">结束日期和时间（可选）</span><input name="end" type="datetime-local" step="1" min="1970-01-01T00:00:00" max="9999-12-31T23:59:59"></label>
       <label><span><input name="all_day" type="checkbox"> 全天日程</span></label>
     </div>
     <div class="actions calendar-actions">
@@ -37,7 +37,7 @@
   </form>
 
   <div class="actions">
-    <label>查看日期 <input id="view-date" type="date" disabled></label>
+    <label>查看日期 <input id="view-date" type="date" min="1970-01-01" max="9999-12-31" disabled></label>
     <button type="button" id="view-today" disabled>回到今天</button>
   </div>
   <section id="days" aria-label="日程列表"></section>
@@ -85,6 +85,8 @@ function syncAllDay() {
     end.type = endType;
     if (previous) end.value = allDay ? previous.slice(0, 10) : previous + "T00:00";
   }
+  end.min = allDay ? "1970-01-01" : "1970-01-01T00:00:00";
+  end.max = allDay ? "9999-12-31" : "9999-12-31T23:59:59";
   document.getElementById("end-label").textContent = allDay ? "结束日期（可选，不含当天）" : "结束日期和时间（可选）";
 }
 

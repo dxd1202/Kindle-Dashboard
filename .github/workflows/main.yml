@@ -21,7 +21,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
 
@@ -56,6 +56,10 @@ jobs:
         env:
           WEATHER_KEY: ${{ secrets.WEATHER_KEY }}
           WEATHER_HOST: ${{ secrets.WEATHER_HOST }}
+          WEATHER_CITY: ${{ vars.WEATHER_CITY }}
+          WEATHER_DISTRICT: ${{ vars.WEATHER_DISTRICT }}
+          WEATHER_LATITUDE: ${{ vars.WEATHER_LATITUDE }}
+          WEATHER_LONGITUDE: ${{ vars.WEATHER_LONGITUDE }}
           SEMESTER_START: ${{ vars.SEMESTER_START }}
           SEMESTER_WEEKS: ${{ vars.SEMESTER_WEEKS }}
           ICS_FILE: ${{ vars.ICS_FILE || '2026Autumn.ics' }}
@@ -123,7 +127,7 @@ jobs:
 
       - name: Publish to gh-pages
         if: vars.PAGES_USE_ACTIONS != 'true'
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ${{ steps.public.outputs.directory }}

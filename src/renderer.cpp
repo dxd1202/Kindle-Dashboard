@@ -19,24 +19,28 @@ Font::Font(const std::string& path) {
 
 // 2. UTF-8 解码器
 static uint32_t next_utf8(const char*& str) {
-    unsigned char c = (unsigned char)*str++;
+    unsigned char c = static_cast<unsigned char>(*str++);
     if (c < 0x80) return c;
+    auto read_cont = [&](uint32_t& out) {
+        unsigned char b = static_cast<unsigned char>(*str);
+        if ((b & 0xC0) != 0x80) return false;
+        ++str;
+        out = (out << 6) | (b & 0x3F);
+        return true;
+    };
     if ((c & 0xE0) == 0xC0) {
-        uint32_t b1 = (unsigned char)*str++;
-        return ((c & 0x1F) << 6) | (b1 & 0x3F);
+        uint32_t cp = c & 0x1F;
+        return read_cont(cp) ? cp : 0xFFFD;
     }
     if ((c & 0xF0) == 0xE0) {
-        uint32_t b1 = (unsigned char)*str++;
-        uint32_t b2 = (unsigned char)*str++;
-        return ((c & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F);
+        uint32_t cp = c & 0x0F;
+        return read_cont(cp) && read_cont(cp) ? cp : 0xFFFD;
     }
     if ((c & 0xF8) == 0xF0) {
-        uint32_t b1 = (unsigned char)*str++;
-        uint32_t b2 = (unsigned char)*str++;
-        uint32_t b3 = (unsigned char)*str++;
-        return ((c & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F);
+        uint32_t cp = c & 0x07;
+        return read_cont(cp) && read_cont(cp) && read_cont(cp) ? cp : 0xFFFD;
     }
-    return 0;
+    return 0xFFFD;
 }
 
 static Font* glyph_font(const std::vector<Font*>& fonts, uint32_t codepoint) {
@@ -50,45 +54,59 @@ static int glyph_y_offset(uint32_t codepoint) {
     return codepoint >= 0xF100 && codepoint < 0xFF00 ? 10 : 0;
 }
 
+static int measure_codepoint(const std::vector<Font*>& fonts, uint32_t cp, int size) {
+    if (fonts.empty()) return 0;
+    auto* font = glyph_font(fonts, cp);
+    float scale = stbtt_ScaleForPixelHeight(&font->info, static_cast<float>(size));
+    int advance, lsb;
+    stbtt_GetCodepointHMetrics(&font->info, cp, &advance, &lsb);
+    return static_cast<int>(advance * scale);
+}
+
 int measure_text(const std::vector<Font*>& fonts, const std::string& text, int size) {
+    if (fonts.empty()) return 0;
     int total_w = 0;
     const char* ptr = text.c_str();
     while (*ptr) {
-        const uint32_t cp = next_utf8(ptr);
-        // 遍历所有字体找宽度
-        auto* font = glyph_font(fonts, cp);
-        float scale = stbtt_ScaleForPixelHeight(&font->info, (float)size);
-        int advance, lsb;
-        stbtt_GetCodepointHMetrics(&font->info, cp, &advance, &lsb);
-        total_w += (int)(advance * scale);
+        total_w += measure_codepoint(fonts, next_utf8(ptr), size);
     }
     return total_w;
 }
 
 std::vector<std::string> wrap_todo(const std::vector<Font*>& fonts, const std::string& text,
                                   int size, int width) {
+    if (fonts.empty() || text.empty()) return {text};
+    width = std::max(1, width);
     if (measure_text(fonts, text, size) <= width) return {text};
 
     const char* start = text.c_str();
-    const auto fitting_end = [&](const char* begin, int limit) {
+    const auto fitting_end = [&](const char* begin, int limit, bool force_progress) {
         const char* cursor = begin;
         const char* end = begin;
         const char* word_end = begin;
+        int used = 0;
         while (*cursor) {
             if (*cursor == ' ' && end == cursor) word_end = cursor;
-            next_utf8(cursor);
-            if (measure_text(fonts, std::string(begin, cursor), size) > limit) break;
+            const char* prev = cursor;
+            used += measure_codepoint(fonts, next_utf8(cursor), size);
+            if (used > limit) {
+                if (force_progress && end == begin) end = cursor;
+                else cursor = prev;
+                break;
+            }
             end = cursor;
         }
         return *cursor && word_end > begin ? word_end : end;
     };
 
-    const char* end = fitting_end(start, width);
+    const char* end = fitting_end(start, width, true);
     std::string first(start, end);
     while (*end == ' ') ++end;
+    if (!*end) return {first};
     std::string second(end);
     if (measure_text(fonts, second, size) > width) {
-        const auto prefix = fitting_end(end, width - measure_text(fonts, "…", size));
+        const int limit = std::max(0, width - measure_text(fonts, "…", size));
+        const auto prefix = fitting_end(end, limit, false);
         second = std::string(end, prefix) + "…";
     }
     return {first, second};

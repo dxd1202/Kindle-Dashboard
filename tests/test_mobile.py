@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from kindle_dashboard.application import collect_dashboard
 from kindle_dashboard.calendar_editor import CalendarEditor
+from kindle_dashboard.config import WeatherLocation
 from kindle_dashboard.demo import DEMO_NOW
 from kindle_dashboard.mobile import export_mobile, mobile_payload, web_task_target
 from kindle_dashboard.mobile_calendar import apply_change
@@ -117,3 +118,9 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(default, {day: [{key: value for key, value in entry.items() if key != "end"}
                                        for entry in entries] for day, entries in mobile.items()})
         self.assertEqual(list(mobile), [DEMO_NOW.date(), DEMO_NOW.date() + timedelta(days=1)])
+
+    def test_mobile_payload_uses_snapshot_weather_location(self):
+        live = replace(self.demo, demo=False,
+                       weather=replace(self.demo.weather, location=WeatherLocation("杭州", "", 30.27, 120.15)))
+        payload = mobile_payload(live, mode="weather")
+        self.assertEqual(payload["weather"]["location"], "杭州")
