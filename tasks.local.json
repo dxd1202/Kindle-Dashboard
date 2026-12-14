@@ -53,7 +53,7 @@
   {
     "title": "离散作业",
     "due": "2026-11-23T23:59:59",
-    "done": false
+    "done": true
   },
   {
     "title": "物理实验报告",
@@ -68,17 +68,17 @@
   {
     "title": "数电作业13",
     "due": "2026-12-13T23:59:00",
-    "done": false
+    "done": true
   },
   {
     "title": "法语作业6",
     "due": "2026-12-13T23:59:00",
-    "done": false
+    "done": true
   },
   {
     "title": "离散作业10",
     "due": "2026-12-15T23:59:00",
-    "done": false
+    "done": true
   },
   {
     "title": "数电时序报告",
@@ -116,28 +116,8 @@
     "done": false
   },
   {
-    "title": "马原思考题3",
-    "due": "2026-12-31T23:59:00",
-    "done": false
-  },
-  {
-    "title": "马原思考题4",
-    "due": "2026-12-31T23:59:00",
-    "done": false
-  },
-  {
-    "title": "马原思考题5",
-    "due": "2026-12-31T23:59:00",
-    "done": false
-  },
-  {
     "title": "马原读书笔记",
     "due": "2026-12-31T23:59:00",
-    "done": false
-  },
-  {
-    "title": "离散编程(选做)",
-    "due": "2027-01-16T23:59:00",
     "done": false
   }
 ]
